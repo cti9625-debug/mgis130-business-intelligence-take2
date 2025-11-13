@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Business Intelligence Dashboard for tracking technology sector stock performance">
+    <meta property="og:title" content="Competitive Intelligence Dashboard">
+    <meta property="og:description" content="Real-time stock analysis for major technology companies">
+    <title>Competitive Intelligence Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-fade-in {
+            animation: fadeInUp 0.5s ease-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <!-- Header -->
+    <div class="bg-slate-950 border-b border-slate-700 shadow-2xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-4xl font-bold text-white mb-2 tracking-tight">
+                        Competitive Intelligence Dashboard
+                    </h1>
+                    <p class="text-slate-400 text-lg">Technology Sector Stock Analysis</p>
+                </div>
+                <div class="hidden sm:block">
+                    <svg class="w-16 h-16 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Action Bar -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+            <div class="text-slate-300">
+                <p class="text-sm" id="last-update">Initializing...</p>
+            </div>
+            <div class="flex gap-3">
+                <button id="refresh-btn" class="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-700 text-white rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-xl disabled:cursor-not-allowed">
+                    <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    Refresh Data
+                </button>
+                <button id="export-btn" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-700 text-white rounded-lg font-medium transition-all duration-200 shadow-lg hover:shadow-xl disabled:cursor-not-allowed">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    Export CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- Content Container -->
+        <div id="content-container"></div>
+
+        <!-- Footer -->
+        <div class="mt-8 text-center text-slate-500 text-sm">
+            <p>Data for informational purposes only. Not financial advice.</p>
+        </div>
+    </div>
+
+    <script>
+        // Application state
+        let stockData = [];
+        let lastUpdateTime = null;
+
+        // DOM elements
+        const contentContainer = document.getElementById('content-container');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const refreshIcon = document.getElementById('refresh-icon');
+        const lastUpdateEl = document.getElementById('last-update');
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStockData();
+            
+            // Event listeners
+            refreshBtn.addEventListener('click', () => loadStockData(true));
+            exportBtn.addEventListener('click', exportToCSV);
+        });
+
+        /**
+         * Fetches stock data from the serverless API
+         */
+        async function loadStockData(isRefresh = false) {
+            try {
+                // Update UI state
+                if (isRefresh) {
+                    refreshBtn.disabled = true;
+                    refreshIcon.classList.add('animate-spin');
+                } else {
+                    showLoading();
+                }
+                exportBtn.disabled = true;
+
+                // Fetch data from API
+                const response = await fetch('/api/stocks');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                if (result.success && result.data) {
+                    stockData = result.data;
+                    lastUpdateTime = new Date();
+                    updateLastUpdateDisplay();
+                    renderStockTable();
+                    exportBtn.disabled = false;
+                } else {
+                    throw new Error(result.error || 'Failed to load stock data');
+                }
+
+            } catch (error) {
+                console.error('Error loading stock data:', error);
+                showError(error.message);
+            } finally {
+                refreshBtn.disabled = false;
+                refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        /**
+         * Displays loading state
+         */
+        function showLoading() {
+            contentContainer.innerHTML = `
+                <div class="bg-slate-800 rounded-xl shadow-2xl p-12 text-center border border-slate-700">
+                    <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-500 mx-auto mb-4"></div>
+                    <p class="text-slate-300 text-lg font-medium">Fetching latest data...</p>
+                </div>
+            `;
+        }
+
+        /**
+         * Displays error state
+         */
+        function showError(message) {
+            contentContainer.innerHTML = `
+                <div class="bg-red-900/20 border border-red-700 rounded-xl shadow-2xl p-8 text-center">
+                    <svg class="w-12 h-12 text-red-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <p class="text-red-300 text-lg font-medium">Unable to load data. Please try again.</p>
+                    <p class="text-red-400 text-sm mt-2">${message}</p>
+                </div>
+            `;
+        }
+
+        /**
+         * Renders the stock table with data
+         */
+        function renderStockTable() {
+            if (stockData.length === 0) return;
+
+            // Find highest and lowest prices
+            const prices = stockData.map(s => s.price);
+            const maxPrice = Math.max(...prices);
+            const minPrice = Math.min(...prices);
+
+            const rows = stockData.map((stock, index) => {
+                const isHighest = stock.price === maxPrice;
+                const isLowest = stock.price === minPrice;
+                
+                let indicator = '<span class="text-slate-500 text-sm">—</span>';
+                
+                if (isHighest) {
+                    indicator = `
+                        <div class="flex items-center gap-1 px-3 py-1 bg-emerald-900/50 border border-emerald-700 rounded-full">
+                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                            </svg>
+                            <span class="text-xs font-semibold text-emerald-400">Highest</span>
+                        </div>
+                    `;
+                } else if (isLowest) {
+                    indicator = `
+                        <div class="flex items-center gap-1 px-3 py-1 bg-red-900/50 border border-red-700 rounded-full">
+                            <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path>
+                            </svg>
+                            <span class="text-xs font-semibold text-red-400">Lowest</span>
+                        </div>
+                    `;
+                }
+
+                const priceColor = isHighest ? 'text-emerald-400' : isLowest ? 'text-red-400' : 'text-white';
+
+                return `
+                    <tr class="hover:bg-slate-750 transition-colors duration-150" style="animation: fadeInUp 0.5s ease-out ${index * 0.1}s both">
+                        <td class="px-6 py-4">
+                            <div class="text-sm font-semibold text-white">${stock.name}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="text-sm font-mono font-medium text-slate-300">${stock.ticker}</div>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <div class="text-lg font-bold ${priceColor}">$${stock.price.toFixed(2)}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex justify-center">${indicator}</div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            contentContainer.innerHTML = `
+                <div class="bg-slate-800 rounded-xl shadow-2xl overflow-hidden border border-slate-700 animate-fade-in">
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="bg-slate-950 border-b border-slate-700">
+                                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-300 uppercase tracking-wider">Company</th>
+                                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-300 uppercase tracking-wider">Ticker</th>
+                                    <th class="px-6 py-4 text-right text-xs font-bold text-slate-300 uppercase tracking-wider">Current Price</th>
+                                    <th class="px-6 py-4 text-center text-xs font-bold text-slate-300 uppercase tracking-wider">Change Indicator</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-700">
+                                ${rows}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * Updates the last update timestamp display
+         */
+        function updateLastUpdateDisplay() {
+            if (lastUpdateTime) {
+                const timeStr = lastUpdateTime.toLocaleTimeString();
+                const dateStr = lastUpdateTime.toLocaleDateString();
+                lastUpdateEl.innerHTML = `Last updated: <span class="font-semibold text-white">${timeStr} on ${dateStr}</span>`;
+            }
+        }
+
+        /**
+         * Exports stock data to CSV file
+         */
+        function exportToCSV() {
+            if (stockData.length === 0) return;
+
+            const headers = ['Company', 'Ticker', 'Current Price', 'Timestamp'];
+            const rows = stockData.map(stock => [
+                stock.name,
+                stock.ticker,
+                `$${stock.price.toFixed(2)}`,
+                new Date(stock.timestamp).toLocaleString()
+            ]);
+
+            const csvContent = [
+                headers.join(','),
+                ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+            ].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `competitor-analysis-${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
